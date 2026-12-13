@@ -73,22 +73,22 @@ namespace VisualCard.Common.Parsers.Arguments
         /// <summary>
         /// Property encoding
         /// </summary>
-        public string Encoding
-            => CommonTools.GetValuesString(arguments, "", CommonConstants._encodingArgumentSpecifier);
+        public string Encoding =>
+            CommonTools.GetValuesString(arguments, "", CommonConstants._encodingArgumentSpecifier);
 
         /// <summary>
         /// Property type
         /// </summary>
-        public string Type
-            => CommonTools.GetValuesString(arguments, "", CommonConstants._typeArgumentSpecifier);
+        public string Type =>
+            CommonTools.GetValuesString(arguments, "", CommonConstants._typeArgumentSpecifier);
 
         /// <summary>
         /// Property value type
         /// </summary>
         public string ValueType { get; set; }
 
-        internal bool CanContinueMultiline
-            => Encoding == CommonConstants._quotedPrintable && Value?.Length > 0 && Value[Value.Length - 1] == '=';
+        internal bool CanContinueMultiline =>
+            Encoding == CommonConstants._quotedPrintable && Value?.Length > 0 && Value[Value.Length - 1] == '=';
 
         /// <summary>
         /// Checks to see if both the property info instances are equal

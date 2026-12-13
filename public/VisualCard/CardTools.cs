@@ -17,17 +17,18 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
 
+using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text;
-using VisualCard.Parsers;
-using System;
-using VisualCard.Parts;
 using Textify.General;
-using VisualCard.Common.Parsers.Arguments;
-using VisualCard.Common.Parsers;
 using VisualCard.Common.Diagnostics;
+using VisualCard.Common.Parsers;
+using VisualCard.Common.Parsers.Arguments;
 using VisualCard.Languages;
+using VisualCard.Parsers;
+using VisualCard.Parts;
 
 namespace VisualCard
 {
@@ -142,16 +143,29 @@ namespace VisualCard
                     StringBuilder nestedBuilder = new();
                     int nestLevel = 1;
                     nestedBuilder.AppendLine(CardLine);
-                    while (!stream.EndOfStream && !prefix.EqualsNoCase(CommonConstants._endSpecifier) && !value.EqualsNoCase(VcardConstants._objectVCardSpecifier))
+                    while (!stream.EndOfStream)
                     {
                         CardLine = stream.ReadLine();
                         nestedBuilder.AppendLine(CardLine);
+
+                        // Check to see if we need to increase or decrease the nest level
+                        if (CardLine.Contains(CommonConstants._argumentDelimiter))
+                        {
+                            var prop = new PropertyInfo(CardLine);
+                            prefix = prop.Prefix;
+                            value = prop.Value;
+                        }
                         if (prefix.EqualsNoCase(CommonConstants._beginSpecifier) && value.EqualsNoCase(VcardConstants._objectVCardSpecifier))
                             nestLevel++;
-                        else if (prefix.EqualsNoCase(CommonConstants._endSpecifier) && value.EqualsNoCase(VcardConstants._objectVCardSpecifier) && nestLevel > 1)
+                        else if (prefix.EqualsNoCase(CommonConstants._endSpecifier) && value.EqualsNoCase(VcardConstants._objectVCardSpecifier))
                         {
-                            nestLevel--;
-                            continue;
+                            if (nestLevel > 1)
+                            {
+                                nestLevel--;
+                                continue;
+                            }
+                            else
+                                break;
                         }
                     }
 
@@ -217,7 +231,7 @@ namespace VisualCard
                     // Make a new parser instance
                     VcardParser CardParser = new([.. lines], CardVersion)
                     {
-                        nestedCards = nestedCards
+                        nestedCards = [.. nestedCards]
                     };
                     FinalParsers.Add(CardParser);
 
