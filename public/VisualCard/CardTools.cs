@@ -22,6 +22,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Textify.General;
 using VisualCard.Common.Diagnostics;
 using VisualCard.Common.Parsers;
@@ -86,18 +87,37 @@ namespace VisualCard
             string CardLine;
             Version CardVersion = new();
             List<Card> nestedCards = [];
+            Dictionary<int, Card> agentCards = [];
             List<(int, string)> lines = [];
             bool nested = false;
             bool versionDirect = false;
-            bool isAgent = false;
             int lineNumber = 0;
+            int agentLine = 0;
+            StringBuilder agentBuilder = new();
             while (!stream.EndOfStream)
             {
                 bool append = false;
-                lineNumber++;
 
                 // Read the line
                 CardLine = stream.ReadLine();
+                lineNumber++;
+
+                // Check to see if we need to add an agent
+                if (agentLine > 0)
+                {
+                    if (CardLine.StartsWith("\t") || CardLine.StartsWith(" "))
+                    {
+                        agentBuilder.Append(CardLine.Substring(1));
+                        continue;
+                    }
+                    if (agentBuilder.Length > 0)
+                    {
+                        string agentText = Regex.Replace(agentBuilder.ToString(), @"\\(\\|n|N)", (match) => match.Groups[1].Value == @"\" ? @"\" : "\n");
+                        agentCards[agentLine] = GetCardsFromString(agentText)[0];
+                        agentBuilder.Clear();
+                        agentLine = 0;
+                    }
+                }
 
                 // Get the property info
                 string prefix = "";
@@ -113,6 +133,7 @@ namespace VisualCard
                         {
                             prop.rawValue.Remove(prop.rawValue.Length - 1, 1);
                             string nextLine = stream.ReadLine();
+                            lineNumber++;
                             prop.rawValue.Append(nextLine);
 
                             // Add it to the current line for later processing
@@ -133,11 +154,11 @@ namespace VisualCard
                 // Process the line for begin, version, and end specifiers
                 if (string.IsNullOrEmpty(CardLine))
                     continue;
-                else if ((!prefix.EqualsNoCase(CommonConstants._beginSpecifier) &&
+                else if (!prefix.EqualsNoCase(CommonConstants._beginSpecifier) &&
                          !prefix.EqualsNoCase(CommonConstants._versionSpecifier) &&
-                         !prefix.EqualsNoCase(CommonConstants._endSpecifier)) || isAgent)
+                         !prefix.EqualsNoCase(CommonConstants._endSpecifier))
                     append = true;
-                else if (prefix.EqualsNoCase(CommonConstants._beginSpecifier) && nested && !isAgent)
+                else if (prefix.EqualsNoCase(CommonConstants._beginSpecifier) && nested)
                 {
                     // We have a nested card!
                     StringBuilder nestedBuilder = new();
@@ -146,26 +167,30 @@ namespace VisualCard
                     while (!stream.EndOfStream)
                     {
                         CardLine = stream.ReadLine();
+                        lineNumber++;
                         nestedBuilder.AppendLine(CardLine);
 
                         // Check to see if we need to increase or decrease the nest level
                         if (CardLine.Contains(CommonConstants._argumentDelimiter))
                         {
-                            var prop = new PropertyInfo(CardLine);
-                            prefix = prop.Prefix;
-                            value = prop.Value;
-                        }
-                        if (prefix.EqualsNoCase(CommonConstants._beginSpecifier) && value.EqualsNoCase(VcardConstants._objectVCardSpecifier))
-                            nestLevel++;
-                        else if (prefix.EqualsNoCase(CommonConstants._endSpecifier) && value.EqualsNoCase(VcardConstants._objectVCardSpecifier))
-                        {
-                            if (nestLevel > 1)
+                            if (!CardLine.StartsWith("\t") && !CardLine.StartsWith(" "))
                             {
-                                nestLevel--;
-                                continue;
+                                var prop = new PropertyInfo(CardLine);
+                                prefix = prop.Prefix;
+                                value = prop.Value;
                             }
-                            else
-                                break;
+                            if (prefix.EqualsNoCase(CommonConstants._beginSpecifier) && value.EqualsNoCase(VcardConstants._objectVCardSpecifier))
+                                nestLevel++;
+                            else if (prefix.EqualsNoCase(CommonConstants._endSpecifier) && value.EqualsNoCase(VcardConstants._objectVCardSpecifier))
+                            {
+                                if (nestLevel > 1)
+                                {
+                                    nestLevel--;
+                                    continue;
+                                }
+                                else
+                                    break;
+                            }
                         }
                     }
 
@@ -175,18 +200,16 @@ namespace VisualCard
                     continue;
                 }
                 if (append)
-                    lines.Add((lineNumber, isAgent ? (CardLine.StartsWith(" ") ? CardLine : $" {CardLine}\\n") : CardLine));
-
-                // Check for agent property
-                if (prefix == VcardConstants._agentSpecifier && string.IsNullOrEmpty(value))
-                    isAgent = true;
-                else if (prefix == CommonConstants._endSpecifier && isAgent)
                 {
-                    isAgent = false;
-                    continue;
+                    lines.Add((lineNumber, CardLine));
+                    bool isAgent = prefix.EqualsNoCase("AGENT") && (string.IsNullOrWhiteSpace(value) || value.StartsWithNoCase("BEGIN:VCARD"));
+                    agentLine = isAgent ? lineNumber : 0;
+                    if (isAgent)
+                    {
+                        agentBuilder.Append(value.Trim());
+                        lines[lines.Count - 1] = (lineNumber, "AGENT:");
+                    }
                 }
-                else if (isAgent)
-                    continue;
 
                 // All VCards must begin with BEGIN:VCARD
                 if (!prefix.EqualsNoCase(CommonConstants._beginSpecifier) && !value.EqualsNoCase(VcardConstants._objectVCardSpecifier) && !BeginSpotted)
@@ -231,13 +254,15 @@ namespace VisualCard
                     // Make a new parser instance
                     VcardParser CardParser = new([.. lines], CardVersion)
                     {
-                        nestedCards = [.. nestedCards]
+                        nestedCards = [.. nestedCards],
+                        agentCards = new(agentCards),
                     };
                     FinalParsers.Add(CardParser);
 
                     // Clear the content in case we want to make a second contact
                     lines.Clear();
                     nestedCards.Clear();
+                    agentCards.Clear();
                     BeginSpotted = false;
                     versionDirect = false;
                 }

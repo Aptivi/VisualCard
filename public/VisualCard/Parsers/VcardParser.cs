@@ -44,6 +44,7 @@ namespace VisualCard.Parsers
     internal class VcardParser
     {
         internal List<Card> nestedCards = [];
+        internal Dictionary<int, Card> agentCards = [];
         private readonly Version cardVersion = new();
         private (int, string)[] cardContent = [];
 
@@ -97,6 +98,13 @@ namespace VisualCard.Parsers
                 LoggingTools.Debug("Content number {0} [idx: {1}] constructed to {2}...", lineNumber, i, _value);
                 if (string.IsNullOrEmpty(_value))
                     continue;
+
+                // Check to see if agents are to be added
+                if ((CardVersion.Major == 2 || CardVersion.Major == 5) && agentCards.TryGetValue(lineNumber, out var agentCard))
+                {
+                    card.agentCards.Add(agentCard);
+                    continue;
+                }
 
                 // Process the line
                 try

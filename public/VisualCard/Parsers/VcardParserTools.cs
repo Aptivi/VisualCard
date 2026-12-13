@@ -99,7 +99,6 @@ namespace VisualCard.Parsers
             {
                 CardPartsArrayEnum.Names => VcardConstants._nameSpecifier,
                 CardPartsArrayEnum.Addresses => VcardConstants._addressSpecifier,
-                CardPartsArrayEnum.Agents => VcardConstants._agentSpecifier,
                 CardPartsArrayEnum.Organizations => VcardConstants._orgSpecifier,
                 CardPartsArrayEnum.Photos => VcardConstants._photoSpecifier,
                 CardPartsArrayEnum.Logos => VcardConstants._logoSpecifier,
@@ -151,7 +150,6 @@ namespace VisualCard.Parsers
             {
                 VcardConstants._nameSpecifier => new(PartType.PartsArray, CardPartsArrayEnum.Names, cardVersion.Major == 4 ? PartCardinality.MayBeOne : PartCardinality.ShouldBeOne, null, typeof(NameInfo), NameInfo.FromStringStatic, "", "", "text", [], []),
                 VcardConstants._addressSpecifier => new(PartType.PartsArray, CardPartsArrayEnum.Addresses, PartCardinality.Any, null, typeof(AddressInfo), AddressInfo.FromStringStatic, "HOME", "", "text", ["DOM", "INTL", "PARCEL", "POSTAL"], []),
-                VcardConstants._agentSpecifier => new(PartType.PartsArray, CardPartsArrayEnum.Agents, PartCardinality.Any, (ver) => ver.Major != 4, typeof(AgentInfo), AgentInfo.FromStringStatic, "", "", "inline", [], []),
                 VcardConstants._orgSpecifier => new(PartType.PartsArray, CardPartsArrayEnum.Organizations, PartCardinality.Any, null, typeof(OrganizationInfo), OrganizationInfo.FromStringStatic, "WORK", "", "text", [], []),
                 VcardConstants._photoSpecifier => new(PartType.PartsArray, CardPartsArrayEnum.Photos, PartCardinality.Any, null, typeof(PhotoInfo), PhotoInfo.FromStringStatic, "JPEG", "", "inline", ["JPG", "GIF", "CGM", "WMF", "BMP", "MET", "PMB", "DIB", "PICT", "TIFF", "PS", "PDF", "JPEG", "MPEG", "MPEG2", "AVI", "QTIME", "PNG", "WEBP"], []),
                 VcardConstants._logoSpecifier => new(PartType.PartsArray, CardPartsArrayEnum.Logos, PartCardinality.Any, null, typeof(LogoInfo), LogoInfo.FromStringStatic, "JPEG", "", "inline", ["JPG", "GIF", "CGM", "WMF", "BMP", "MET", "PMB", "DIB", "PICT", "TIFF", "PS", "PDF", "JPEG", "MPEG", "MPEG2", "AVI", "QTIME", "PNG", "WEBP"], []),

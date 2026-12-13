@@ -33,10 +33,6 @@ namespace VisualCard.Parts.Enums
         /// </summary>
         Addresses,
         /// <summary>
-        /// The contact's agents
-        /// </summary>
-        Agents,
-        /// <summary>
         /// The contact's organizations
         /// </summary>
         Organizations,

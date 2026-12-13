@@ -46,6 +46,7 @@ namespace VisualCard.Parts
     public class Card : IEquatable<Card>
     {
         internal List<Card> nestedCards = [];
+        internal List<Card> agentCards = [];
         private readonly Version version;
         private readonly Dictionary<PartsArrayEnum, List<BasePartInfo>> extraParts = [];
         private readonly Dictionary<CardPartsArrayEnum, List<BaseCardPartInfo>> partsArray = [];
@@ -62,6 +63,12 @@ namespace VisualCard.Parts
         /// </summary>
         public List<Card> NestedCards =>
             nestedCards;
+
+        /// <summary>
+        /// List of parsed agent cards
+        /// </summary>
+        public List<Card> AgentCards =>
+            agentCards;
 
         /// <summary>
         /// Unique ID for this card
@@ -410,14 +417,11 @@ namespace VisualCard.Parts
                     string[] partArgumentsLines = partArguments.SplitNewLines();
                     string group = part.Group;
 
-                    // Special treatment for vCard 2.1's AGENT property: add the AGENT vcard line by line
-                    if (partsArrayEnum == CardPartsArrayEnum.Agents && version.Major == 2)
-                        partRepresentation = "\n" + string.Join("\n", partRepresentation.Split(["\\n", "\\N"], StringSplitOptions.None));
                     if (!string.IsNullOrEmpty(group))
                         partBuilder.Append($"{group}.");
                     partBuilder.Append($"{prefix}");
                     partBuilder.Append($"{partArguments}");
-                    partBuilder.Append($"{CommonTools.MakeStringBlock(partRepresentation, partArgumentsLines[partArgumentsLines.Length - 1].Length + prefix.Length, !(partsArrayEnum == CardPartsArrayEnum.Agents && version.Major == 2), part.Encoding ?? "")}");
+                    partBuilder.Append($"{CommonTools.MakeStringBlock(partRepresentation, partArgumentsLines[partArgumentsLines.Length - 1].Length + prefix.Length, true, part.Encoding ?? "")}");
                     LoggingTools.Debug("Adding part to line with length {0} [prefix: {1}, {2}]", partBuilder.Length, prefix, partArguments);
                     cardBuilder.AppendLine($"{partBuilder}");
                 }
@@ -447,23 +451,39 @@ namespace VisualCard.Parts
                     string[] partArgumentsLines = partArguments.SplitNewLines();
                     string group = part.Group;
 
-                    // Special treatment for vCard 2.1's AGENT property: add the AGENT vcard line by line
-                    if ((CardPartsArrayEnum)partsArrayEnum == CardPartsArrayEnum.Agents && version.Major == 2)
-                        partRepresentation = "\n" + string.Join("\n", partRepresentation.Split(["\\n", "\\N"], StringSplitOptions.None));
                     if (!string.IsNullOrEmpty(group))
                         partBuilder.Append($"{group}.");
                     partBuilder.Append($"{prefix}");
                     partBuilder.Append($"{partArguments}");
-                    partBuilder.Append($"{CommonTools.MakeStringBlock(partRepresentation, partArgumentsLines[partArgumentsLines.Length - 1].Length + prefix.Length, !((CardPartsArrayEnum)partsArrayEnum == CardPartsArrayEnum.Agents && version.Major == 2), part.Encoding ?? "")}");
+                    partBuilder.Append($"{CommonTools.MakeStringBlock(partRepresentation, partArgumentsLines[partArgumentsLines.Length - 1].Length + prefix.Length, true, part.Encoding ?? "")}");
                     LoggingTools.Debug("Adding extra part to line with length {0} [prefix: {1}, {2}]", partBuilder.Length, prefix, partArguments);
                     cardBuilder.AppendLine($"{partBuilder}");
                 }
             }
 
-            // Finally, save the nested cards
+            // Save the nested cards
             LoggingTools.Debug("Installing {0} nested cards to card text...", nestedCards.Count);
             foreach (var nestedCard in nestedCards)
                 cardBuilder.Append(nestedCard.ToString());
+
+            // Save the agent cards
+            if (CardVersion.Major == 2 || CardVersion.Major == 5)
+            {
+                LoggingTools.Debug("Installing {0} agent cards to card text...", agentCards.Count);
+                foreach (var agentCard in agentCards)
+                {
+                    if (CardVersion.Major == 2)
+                    {
+                        cardBuilder.AppendLine("AGENT:");
+                        cardBuilder.Append(agentCard.ToString());
+                    }
+                    else
+                    {
+                        cardBuilder.Append("AGENT:\n ");
+                        cardBuilder.AppendLine(string.Join("\\n\n ", agentCard.ToString().SplitNewLines()));
+                    }
+                }
+            }
 
             // End the card and return it
             LoggingTools.Debug("Writing footer...");
