@@ -1,4 +1,4 @@
-﻿<Project Sdk="MSTest.Sdk/4.2.3">
+﻿<Project Sdk="MSTest.Sdk/4.5.3">
 
   <PropertyGroup>
     <TargetFrameworks>net10.0</TargetFrameworks>
@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <PackageReference Include="Shouldly" Version="4.3.0" />
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
 
     <PackageReference Remove="Microsoft.SourceLink.GitHub" />
   </ItemGroup>
